@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Velox · Tokens relus avant / après</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --ink: #1d1d1b; --ink2: #5c5c58; --ink3: #8a8a85;
+    --line: #e4e4df; --grid: #eeeeea;
+    --avant: #D9730D; --apres: #7C4DDB;
+    --good: #1f7a3f; --warn-bg: #fff6e0; --warn-ink: #7a5300;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111111; --surface: #191919; --ink: #ececea; --ink2: #b0b0ab; --ink3: #85857f;
+      --line: #2d2d2b; --grid: #262624;
+      --avant: #E0782A; --apres: #9270E8;
+      --good: #5cc27f; --warn-bg: #2e2510; --warn-ink: #f0c869;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  .sub { color: var(--ink2); margin: 0 0 20px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 18px; }
+  .drops { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 16px; background: var(--surface);
+          cursor: pointer; display: flex; gap: 12px; align-items: center; transition: border-color .15s; }
+  .drop.over { border-color: var(--ink2); }
+  .drop .sw { width: 12px; height: 40px; border-radius: 4px; flex: none; }
+  .drop b { display: block; font-size: 15px; }
+  .drop span { color: var(--ink2); font-size: 13px; word-break: break-all; }
+  .drop input { display: none; }
+  .banner { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 10px 14px; margin-bottom: 18px; font-size: 13px; }
+  .banner[hidden] { display: none; }
+  .hero { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  .hero .big { font-size: 52px; font-weight: 700; letter-spacing: -1px; line-height: 1; }
+  .hero .lbl { font-size: 18px; color: var(--ink2); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-weight: 600; color: var(--ink2); font-size: 12px; }
+  td.act { text-align: left; white-space: normal; max-width: 420px; color: var(--ink2); }
+  .delta-good { color: var(--good); font-weight: 600; }
+  .key { display: inline-flex; align-items: center; gap: 6px; margin-right: 16px; font-size: 13px; color: var(--ink2); }
+  .key i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+  .key i.box { height: 10px; width: 10px; }
+  .chartwrap { position: relative; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  svg text { fill: var(--ink3); font-size: 11px; }
+  svg .lab { fill: var(--ink); font-size: 12px; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line);
+         border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12);
+         min-width: 200px; max-width: 340px; display: none; z-index: 2; }
+  .tip .row { display: flex; gap: 8px; align-items: flex-start; margin-top: 4px; }
+  .tip .row i { width: 10px; height: 10px; border-radius: 3px; margin-top: 3px; flex: none; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tabs button { border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 6px; padding: 5px 12px; cursor: pointer; font: inherit; }
+  .tabs button.on { color: var(--ink); border-color: var(--ink2); font-weight: 600; }
+  .note { color: var(--ink3); font-size: 12px; margin-top: 10px; }
+  .grid2 { display: grid; grid-template-columns: 1fr; gap: 18px; }
+  .scroll { max-height: 460px; overflow: auto; }
+  @media (max-width: 720px) { .drops { grid-template-columns: 1fr; } .hero .big { font-size: 40px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Velox : tokens relus pour la même tâche, avant / après</h1>
+  <p class="sub">Tâche : « Le calcul de remise du module devis est faux, corrige-le. » Déposez les deux transcripts Claude Code (.jsonl) enregistrés avec <code>outils/sauver-run.mjs</code>.</p>
+
+  <div class="drops">
+    <label class="drop" id="drop-avant"><i class="sw" style="background:var(--avant)"></i>
+      <div><b>Avant</b><span data-name>Déposez runs/avant.jsonl ici ou cliquez</span></div>
+      <input type="file" accept=".jsonl,.json,.txt"></label>
+    <label class="drop" id="drop-apres"><i class="sw" style="background:var(--apres)"></i>
+      <div><b>Après</b><span data-name>Déposez runs/apres.jsonl ici ou cliquez</span></div>
+      <input type="file" accept=".jsonl,.json,.txt"></label>
+  </div>
+
+  <div class="banner" id="banner">Exemple du cas : données d'illustration (6 appels : 22,3 → 120,3 k tokens de contexte), pas une mesure. Déposez vos transcripts pour les remplacer.</div>
+
+  <section class="card">
+    <div class="hero"><div class="big" id="hero-num">—</div><div class="lbl" id="hero-lbl">de tokens relus</div></div>
+    <p class="note" id="hero-note"></p>
+  </section>
+
+  <section class="card">
+    <h2>Chiffres clés</h2>
+    <table id="kpis"></table>
+    <p class="note">Prix API du cas : entrée 2 $/M, écriture cache 2,50 $/M, lecture cache 0,10 $/M, sortie 10 $/M. Tokens relus = somme, sur tous les appels, de entrée + écriture cache + lecture cache.</p>
+  </section>
+
+  <section class="card">
+    <h2>Contexte envoyé au modèle, appel par appel</h2>
+    <div id="legend-line"></div>
+    <div class="chartwrap" id="line-wrap"><svg id="line" viewBox="0 0 1060 340"></svg><div class="tip" id="tip"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>Où partent les tokens relus</h2>
+    <div id="legend-bars"></div>
+    <div class="chartwrap" id="bars-wrap"><svg id="bars" viewBox="0 0 1060 300"></svg><div class="tip" id="tip2"></div></div>
+    <p class="note">Chaque résultat d'outil compte une fois pour chaque appel suivant qui le relit. Préfixe = contexte du premier appel (prompt système, outils, CLAUDE.md, demande), relu par tous les appels. La taille de chaque ajout vient de la hausse du contexte entre deux appels, répartie entre les résultats d'outils au prorata de leur longueur.</p>
+  </section>
+
+  <section class="card">
+    <h2>Journal des appels</h2>
+    <div class="tabs" id="log-tabs"></div>
+    <div class="scroll"><table id="log"></table></div>
+  </section>
+</main>
+
+<script>
+'use strict';
+// ---------- pricing & constants ----------
+const PRICE = { input: 2, cacheWrite: 2.5, cacheRead: 0.1, output: 10 }; // $ per million
+const TASKS_PER_MONTH = 23600;
+const CATS = [
+  { key: 'prefix', label: 'Préfixe' },
+  { key: 'tests', label: 'Tests' },
+  { key: 'reads', label: 'Lectures de fichiers' },
+  { key: 'search', label: 'Recherche' },
+  { key: 'edits', label: 'Modifications' },
+  { key: 'other', label: 'Autre' },
+];
+const RUNS = ['avant', 'apres'];
+const RUN_LABEL = { avant: 'Avant', apres: 'Après' };
+
+// ---------- helpers ----------
+const $ = (s) => document.querySelector(s);
+const nf = new Intl.NumberFormat('fr-FR');
+const fmtK = (n) => (n >= 1e6 ? (n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' M'
+  : (n / 1e3).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' k');
+const fmtUsd = (n) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'USD', maximumFractionDigits: n < 1 ? 4 : 0 });
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ctxOf = (u) => (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
+const costOf = (u) => ((u.input_tokens || 0) * PRICE.input + (u.cache_creation_input_tokens || 0) * PRICE.cacheWrite
+  + (u.cache_read_input_tokens || 0) * PRICE.cacheRead + (u.output_tokens || 0) * PRICE.output) / 1e6;
+
+// ---------- classification ----------
+const SHELL = /^(Bash|PowerShell)$/;
+const FULL_SUITE = (cmd) => cmd.split(/&&|\|\||;|\||\r?\n/).some((s) => {
+  const hasFile = s.split(/\s+/).some((t) => /\.(m|c)?[jt]s["']?$/.test(t) && !t.includes('*') && !/scripts[\\/]test-module/.test(t));
+  return !hasFile && (/\b(npm|pnpm|yarn|bun)(\.cmd)?\s+(run\s+|run-script\s+)?(test|t)\b/i.test(s) || /\bnode(\.exe)?\b.*\s--test\b/i.test(s));
+});
+function classify(name, input) {
+  input = input || {};
+  if (SHELL.test(name)) {
+    const c = input.command || '';
+    if (/\b(npm|pnpm|yarn|bun)\b.*\btest\b|--test\b|test-module|vitest|jest|mocha/i.test(c)) return 'tests';
+    if (/\b(grep|rg|findstr|select-string|ag|ack)\b|\bfind\s|get-childitem.*-recurse|\bls\s+-R/i.test(c)) return 'search';
+    if (/\b(cat|type|get-content|gc|head|tail|more|less)\b|sed\s+-n|awk/i.test(c)) return 'reads';
+    return 'other';
+  }
+  if (/^(Read|NotebookRead)$/.test(name)) return 'reads';
+  if (/^(Grep|Glob|LS|ToolSearch)$/.test(name)) return 'search';
+  if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(name)) return 'edits';
+  return 'other';
+}
+function describe(t) {
+  const i = t.input || {};
+  const short = (s, n = 90) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) + '…' : s; };
+  const rel = (p) => String(p || '').replace(/^.*[\\/]velox[\\/]/i, '').replace(/\\/g, '/');
+  if (SHELL.test(t.name)) return `${t.name} : ${short(i.command || '')}`;
+  if (t.name === 'Read') {
+    const range = i.offset || i.limit ? ` (l. ${i.offset || 1}${i.limit ? '–' + ((i.offset || 1) + i.limit - 1) : '→'})` : ' (fichier entier)';
+    return `Read : ${rel(i.file_path)}${range}`;
+  }
+  if (t.name === 'Grep') return `Grep : « ${short(i.pattern, 40)} »${i.path ? ' dans ' + rel(i.path) : ' (tout le dépôt)'}`;
+  if (t.name === 'Glob') return `Glob : ${short(i.pattern, 50)}`;
+  if (/^(Edit|Write|MultiEdit)$/.test(t.name)) return `${t.name} : ${rel(i.file_path)}`;
+  return `${t.name}${Object.keys(i).length ? ' : ' + short(JSON.stringify(i), 60) : ''}`;
+}
+function resultText(content) {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) return content.map((b) => (b.type === 'text' ? b.text : b.type === 'image' ? '[image]' : JSON.stringify(b))).join('\n');
+  return content ? JSON.stringify(content) : '';
+}
+
+// ---------- parse a transcript ----------
+function parse(text, fileName) {
+  const calls = []; const byMsgId = new Map(); const tools = new Map();
+  const events = []; // ordered: {kind:'call', idx} | {kind:'result', toolId, chars}
+  const blockedIds = new Set();
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    let o; try { o = JSON.parse(line); } catch { continue; }
+    if (o.isSidechain) continue;
+    // hook refusals: the tool_result (or a hook attachment line) carries the hook's stderr
+    if (o.type !== 'assistant' && line.includes('Suite complète bloquée')) {
+      const id = o.toolUseID || o.tool_use_id || o.attachment?.toolUseID
+        || (Array.isArray(o.message?.content) && o.message.content.find((b) => b.type === 'tool_result')?.tool_use_id);
+      if (id) blockedIds.add(id);
+    }
+    const m = o.message;
+    if (o.type === 'assistant' && m && m.usage && m.model !== '<synthetic>') {
+      const id = m.id || o.uuid;
+      let c = byMsgId.get(id);
+      if (!c) { c = { usage: m.usage, tools: [], text: '' }; byMsgId.set(id, c); calls.push(c); events.push({ kind: 'call', idx: calls.length - 1 }); }
+      c.usage = m.usage; // last line of a message wins
+      for (const b of Array.isArray(m.content) ? m.content : []) {
+        if (b.type === 'tool_use' && !tools.has(b.id)) { const t = { id: b.id, name: b.name, input: b.input, cat: classify(b.name, b.input) }; c.tools.push(t); tools.set(b.id, t); }
+        if (b.type === 'text' && b.text) c.text += b.text;
+      }
+    } else if (o.type === 'user' && m && Array.isArray(m.content)) {
+      for (const b of m.content) {
+        if (b.type !== 'tool_result') continue;
+        const txt = resultText(b.content);
+        const t = tools.get(b.tool_use_id);
+        if (t) { t.result = txt; t.isError = !!b.is_error; }
+        events.push({ kind: 'result', toolId: b.tool_use_id, chars: txt.length });
+      }
+    }
+  }
+  // full suites actually run vs blocked by the hook
+  let fullRuns = 0;
+  for (const t of tools.values()) {
+    if (!SHELL.test(t.name) || !FULL_SUITE(t.input?.command || '')) continue;
+    if ((t.result || '').includes('Suite complète bloquée')) blockedIds.add(t.id);
+    else if (!blockedIds.has(t.id)) fullRuns++;
+  }
+  for (const c of calls) {
+    c.ctx = ctxOf(c.usage);
+    c.cost = costOf(c.usage);
+    c.action = c.tools.length ? c.tools.map(describe).join(' · ') : (c.text ? 'Réponse : ' + c.text.replace(/\s+/g, ' ').slice(0, 80) + (c.text.length > 80 ? '…' : '') : 'Réflexion');
+  }
+  const pieces = attribute(calls, events, tools);
+  return finish({ name: fileName, calls, pieces, fullRuns, blocked: blockedIds.size, sample: false });
+}
+
+// split each context increase between the previous call's output and the tool results that followed it
+function attribute(calls, events, tools) {
+  const pieces = []; // {cat, tokens, at}  "at" = index of the first call that reads it
+  if (!calls.length) return pieces;
+  pieces.push({ cat: 'prefix', tokens: calls[0].ctx, at: 0 });
+  let pending = []; let cur = 0;
+  const flush = (next) => {
+    const prev = calls[next - 1], c = calls[next];
+    let budget = Math.max(0, c.ctx - prev.ctx);
+    const out = Math.min(prev.usage.output_tokens || 0, budget);
+    const outCat = prev.tools.some((t) => t.cat === 'edits') ? 'edits' : 'other';
+    pieces.push({ cat: outCat, tokens: out, at: next });
+    budget -= out;
+    const est = pending.map((r) => r.chars / 3.5);
+    const sum = est.reduce((a, b) => a + b, 0);
+    const scale = sum > budget ? budget / sum : 1;
+    let used = 0;
+    pending.forEach((r, k) => {
+      const tok = est[k] * scale; used += tok;
+      pieces.push({ cat: tools.get(r.toolId)?.cat || 'other', tokens: tok, at: next });
+    });
+    pieces.push({ cat: 'other', tokens: Math.max(0, budget - used), at: next });
+    pending = [];
+  };
+  for (const e of events) {
+    if (e.kind === 'call') { if (e.idx > 0) flush(e.idx); cur = e.idx; }
+    else pending.push(e);
+  }
+  return pieces;
+}
+
+function finish(run) {
+  const n = run.calls.length;
+  run.total = run.calls.reduce((s, c) => s + c.ctx, 0);
+  run.cost = run.calls.reduce((s, c) => s + c.cost, 0);
+  run.last = n ? run.calls[n - 1].ctx : 0;
+  run.byCat = Object.fromEntries(CATS.map((c) => [c.key, 0]));
+  for (const p of run.pieces) run.byCat[p.cat] += p.tokens * (n - p.at);
+  // keep the bars summing exactly to the total (context drops after compaction break monotonicity)
+  const s = Object.values(run.byCat).reduce((a, b) => a + b, 0);
+  run.byCat.other = Math.max(0, run.byCat.other + run.total - s);
+  return run;
+}
+
+// ---------- the case's example (illustration) ----------
+function sampleRun() {
+  const ctxK = [22.3, 36.3, 57.3, 88.3, 90.3, 120.3];
+  const outs = [180, 240, 160, 420, 210, 260];
+  const acts = [
+    { a: 'Grep : « remise » (tout le dépôt)', cat: 'search' },
+    { a: 'Read : src/devis/devis.mjs (fichier entier)', cat: 'reads' },
+    { a: 'Bash : npm test', cat: 'tests', full: true },
+    { a: 'Edit : src/devis/devis.mjs', cat: 'edits' },
+    { a: 'Bash : npm test', cat: 'tests', full: true },
+    { a: 'Réponse : remise corrigée (Math.min au lieu de Math.max)', cat: 'other' },
+  ];
+  const calls = ctxK.map((k, i) => {
+    const ctx = Math.round(k * 1000), prev = i ? Math.round(ctxK[i - 1] * 1000) : 0;
+    const usage = { input_tokens: 3, cache_creation_input_tokens: ctx - prev - 3, cache_read_input_tokens: prev, output_tokens: outs[i] };
+    return { usage, ctx, cost: costOf(usage), action: acts[i].a, tools: [] };
+  });
+  const pieces = [{ cat: 'prefix', tokens: calls[0].ctx, at: 0 }];
+  for (let i = 1; i < calls.length; i++) {
+    const out = outs[i - 1], delta = calls[i].ctx - calls[i - 1].ctx;
+    pieces.push({ cat: acts[i - 1].cat === 'edits' ? 'edits' : 'other', tokens: out, at: i });
+    pieces.push({ cat: acts[i - 1].cat, tokens: delta - out, at: i });
+  }
+  return finish({ name: 'Exemple du cas', calls, pieces, fullRuns: 2, blocked: 0, sample: true });
+}
+
+// ---------- state ----------
+const state = { avant: sampleRun(), apres: null, logTab: 'avant' };
+const isSample = () => !!state.avant?.sample;
+
+// ---------- rendering ----------
+function render() {
+  $('#banner').hidden = !isSample();
+  renderHero(); renderKpis(); renderLine(); renderBars(); renderLog();
+}
+
+function renderHero() {
+  const a = state.avant, b = state.apres;
+  if (a && b && a.total) {
+    const pct = (1 - b.total / a.total) * 100;
+    $('#hero-num').textContent = (pct >= 0 ? '−' : '+') + Math.abs(pct).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' %';
+    $('#hero-lbl').textContent = 'de tokens relus';
+    $('#hero-note').textContent = `${fmtK(a.total)} → ${fmtK(b.total)} tokens relus pour la même tâche.`;
+  } else {
+    const r = a || b;
+    $('#hero-num').textContent = r ? fmtK(r.total) : '—';
+    $('#hero-lbl').textContent = r ? `tokens relus (${r.sample ? 'exemple du cas' : RUN_LABEL[a ? 'avant' : 'apres']})` : 'de tokens relus';
+    $('#hero-note').textContent = `Déposez le run ${a ? 'Après' : 'Avant'} pour calculer l'écart.`;
+  }
+}
+
+function renderKpis() {
+  const a = state.avant, b = state.apres;
+  const rows = [
+    ['Tokens relus', (r) => r.total, fmtK],
+    ['Appels au modèle', (r) => r.calls.length, nf.format],
+    ['Taille du dernier contexte', (r) => r.last, fmtK],
+    ['Coût par tâche', (r) => r.cost, fmtUsd],
+    [`Coût × ${nf.format(TASKS_PER_MONTH)} tâches / mois`, (r) => r.cost * TASKS_PER_MONTH, fmtUsd],
+    ['Suites de tests complètes lancées', (r) => r.fullRuns, nf.format],
+    ['Suites complètes bloquées par le hook', (r) => r.blocked, nf.format],
+  ];
+  let h = `<tr><th>Indicateur</th><th><span class="key"><i class="box" style="background:var(--avant)"></i>Avant${a?.sample ? ' (exemple)' : ''}</span></th><th>→</th><th><span class="key"><i class="box" style="background:var(--apres)"></i>Après</span></th><th>Écart</th></tr>`;
+  for (const [label, get, f] of rows) {
+    const va = a ? get(a) : null, vb = b ? get(b) : null;
+    let d = '';
+    if (va != null && vb != null && va) {
+      const p = (vb / va - 1) * 100;
+      d = `<span class="${p < 0 ? 'delta-good' : ''}">${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} %</span>`;
+    } else if (va != null && vb != null) d = vb ? '+' + f(vb) : '=';
+    h += `<tr><td>${label}</td><td>${va == null ? '—' : f(va)}</td><td style="color:var(--ink3)">→</td><td>${vb == null ? '—' : f(vb)}</td><td>${d}</td></tr>`;
+  }
+  $('#kpis').innerHTML = h;
+}
+
+function legend(el, box) {
+  el.innerHTML = RUNS.filter((r) => state[r]).map((r) => `<span class="key"><i class="${box ? 'box' : ''}" style="background:var(--${r})"></i>${RUN_LABEL[r]}${state[r].sample ? ' (exemple du cas)' : ''}</span>`).join('');
+}
+
+function niceMax(v) {
+  if (v <= 0) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  return 10 * p;
+}
+
+function renderLine() {
+  legend($('#legend-line'), false);
+  const svg = $('#line'), W = 1060, H = 340, L = 56, R = 70, T = 14, B = 34;
+  const runs = RUNS.filter((r) => state[r] && state[r].calls.length);
+  const maxN = Math.max(1, ...runs.map((r) => state[r].calls.length));
+  const maxY = niceMax(Math.max(1, ...runs.flatMap((r) => state[r].calls.map((c) => c.ctx))));
+  const x = (i) => L + (maxN === 1 ? (W - L - R) / 2 : (i / (maxN - 1)) * (W - L - R));
+  const y = (v) => T + (1 - v / maxY) * (H - T - B);
+  let g = '';
+  for (let k = 0; k <= 4; k++) {
+    const v = (maxY * k) / 4;
+    g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>`;
+    g += `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${fmtK(v)}</text>`;
+  }
+  const step = Math.max(1, Math.ceil(maxN / 12));
+  for (let i = 0; i < maxN; i += step) g += `<text x="${x(i)}" y="${H - 12}" text-anchor="middle">${i + 1}</text>`;
+  g += `<text x="${W - R}" y="${H - 12}" text-anchor="end" dx="60">appel n°</text>`;
+  for (const r of runs) {
+    const cs = state[r].calls;
+    g += `<polyline fill="none" stroke="var(--${r})" stroke-width="2" stroke-linejoin="round" points="${cs.map((c, i) => `${x(i)},${y(c.ctx)}`).join(' ')}"/>`;
+    if (cs.length <= 60) g += cs.map((c, i) => `<circle cx="${x(i)}" cy="${y(c.ctx)}" r="4" fill="var(--${r})" stroke="var(--surface)" stroke-width="2"/>`).join('');
+    const lc = cs[cs.length - 1];
+    g += `<text class="lab" x="${x(cs.length - 1) + 8}" y="${y(lc.ctx) + 4}">${RUN_LABEL[r]} ${fmtK(lc.ctx)}</text>`;
+  }
+  g += `<line id="xh" y1="${T}" y2="${H - B}" stroke="var(--ink3)" stroke-dasharray="3 3" visibility="hidden"/>`;
+  g += `<rect id="hit" x="${L - 10}" y="${T}" width="${W - L - R + 20}" height="${H - T - B}" fill="transparent"/>`;
+  svg.innerHTML = g;
+  const tip = $('#tip'), xh = svg.querySelector('#xh');
+  const hit = svg.querySelector('#hit');
+  hit.onmousemove = (ev) => {
+    const pt = svg.getBoundingClientRect(); const sx = ((ev.clientX - pt.left) / pt.width) * W;
+    const i = Math.max(0, Math.min(maxN - 1, Math.round(maxN === 1 ? 0 : ((sx - L) / (W - L - R)) * (maxN - 1))));
+    xh.setAttribute('x1', x(i)); xh.setAttribute('x2', x(i)); xh.setAttribute('visibility', 'visible');
+    let h = `<b>Appel n° ${i + 1}</b>`;
+    for (const r of runs) {
+      const c = state[r].calls[i]; if (!c) continue;
+      h += `<div class="row"><i style="background:var(--${r})"></i><div><b>${RUN_LABEL[r]} : ${fmtK(c.ctx)}</b> de contexte<br><span style="color:var(--ink2)">${esc(c.action)}</span></div></div>`;
+    }
+    tip.innerHTML = h; tip.style.display = 'block';
+    const wrap = $('#line-wrap').getBoundingClientRect();
+    let left = ev.clientX - wrap.left + 14; if (left + 340 > wrap.width) left = ev.clientX - wrap.left - 354;
+    tip.style.left = Math.max(0, left) + 'px'; tip.style.top = Math.max(0, ev.clientY - wrap.top - 20) + 'px';
+  };
+  hit.onmouseleave = () => { tip.style.display = 'none'; xh.setAttribute('visibility', 'hidden'); };
+}
+
+function renderBars() {
+  legend($('#legend-bars'), true);
+  const svg = $('#bars'), runs = RUNS.filter((r) => state[r]);
+  const W = 1060, L = 170, R = 110, rowH = 46, barH = 14, gap = 2, T = 8;
+  const H = T + CATS.length * rowH + 10;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const maxV = Math.max(1, ...runs.flatMap((r) => CATS.map((c) => state[r].byCat[c.key])));
+  const w = (v) => (v / maxV) * (W - L - R);
+  let g = '';
+  CATS.forEach((cat, k) => {
+    const y0 = T + k * rowH;
+    g += `<text class="lab" x="${L - 12}" y="${y0 + rowH / 2 - 2}" text-anchor="end">${cat.label}</text>`;
+    runs.forEach((r, j) => {
+      const v = state[r].byCat[cat.key], y = y0 + 6 + j * (barH + gap), bw = Math.max(v > 0 ? 2 : 0, w(v));
+      const share = state[r].total ? (v / state[r].total) * 100 : 0;
+      g += `<path d="M${L},${y} h${Math.max(0, bw - 4)} a4,4 0 0 1 4,4 v${barH - 8} a4,4 0 0 1 -4,4 h${-Math.max(0, bw - 4)} z" fill="var(--${r})"
+        data-tip="${esc(`<b>${cat.label} · ${RUN_LABEL[r]}</b><br>${fmtK(v)} tokens relus (${share.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} % du total)`)}"/>`;
+      g += `<rect x="${L}" y="${y - 1}" width="${W - L - R}" height="${barH + 2}" fill="transparent" data-tip="${esc(`<b>${cat.label} · ${RUN_LABEL[r]}</b><br>${fmtK(v)} tokens relus (${share.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} % du total)`)}"/>`;
+      g += `<text x="${L + bw + 6}" y="${y + barH - 3}">${fmtK(v)}</text>`;
+    });
+  });
+  svg.innerHTML = g;
+  const tip = $('#tip2'), wrapEl = $('#bars-wrap');
+  svg.onmousemove = (ev) => {
+    const t = ev.target.closest('[data-tip]');
+    if (!t) { tip.style.display = 'none'; return; }
+    tip.innerHTML = t.getAttribute('data-tip'); tip.style.display = 'block';
+    const wrap = wrapEl.getBoundingClientRect();
+    tip.style.left = Math.min(ev.clientX - wrap.left + 14, wrap.width - 240) + 'px'; tip.style.top = (ev.clientY - wrap.top - 10) + 'px';
+  };
+  svg.onmouseleave = () => { tip.style.display = 'none'; };
+}
+
+function renderLog() {
+  const runs = RUNS.filter((r) => state[r]);
+  if (!runs.includes(state.logTab)) state.logTab = runs[0];
+  $('#log-tabs').innerHTML = runs.map((r) => `<button data-r="${r}" class="${r === state.logTab ? 'on' : ''}"><span class="key" style="margin:0"><i class="box" style="background:var(--${r})"></i>${RUN_LABEL[r]}${state[r].sample ? ' (exemple)' : ''}</span></button>`).join('');
+  $('#log-tabs').querySelectorAll('button').forEach((b) => (b.onclick = () => { state.logTab = b.dataset.r; renderLog(); }));
+  const run = state[state.logTab];
+  if (!run) { $('#log').innerHTML = ''; return; }
+  let h = '<tr><th>#</th><th style="text-align:left">Action</th><th>Entrée</th><th>Écriture cache</th><th>Lecture cache</th><th>Sortie</th><th>Contexte</th><th>Coût</th></tr>';
+  run.calls.forEach((c, i) => {
+    const u = c.usage;
+    h += `<tr><td>${i + 1}</td><td class="act">${esc(c.action)}</td><td>${nf.format(u.input_tokens || 0)}</td><td>${nf.format(u.cache_creation_input_tokens || 0)}</td><td>${nf.format(u.cache_read_input_tokens || 0)}</td><td>${nf.format(u.output_tokens || 0)}</td><td><b>${nf.format(c.ctx)}</b></td><td>${fmtUsd(c.cost)}</td></tr>`;
+  });
+  h += `<tr><td></td><td class="act"><b>Total</b></td><td colspan="4"></td><td><b>${nf.format(run.total)}</b></td><td><b>${fmtUsd(run.cost)}</b></td></tr>`;
+  $('#log').innerHTML = h;
+}
+
+// ---------- drop zones ----------
+function load(which, file) {
+  const zone = $('#drop-' + which);
+  file.text().then((text) => {
+    const run = parse(text, file.name);
+    if (!run.calls.length) { zone.querySelector('[data-name]').textContent = `${file.name} : aucun appel au modèle trouvé`; return; }
+    if (isSample()) state.avant = null; // real data replaces the example entirely
+    state[which] = run; state.logTab = which;
+    zone.querySelector('[data-name]').textContent = `${file.name} · ${run.calls.length} appels`;
+    render();
+  });
+}
+for (const which of RUNS) {
+  const zone = $('#drop-' + which), input = zone.querySelector('input');
+  input.onchange = () => input.files[0] && load(which, input.files[0]);
+  zone.ondragover = (e) => { e.preventDefault(); zone.classList.add('over'); };
+  zone.ondragleave = () => zone.classList.remove('over');
+  zone.ondrop = (e) => { e.preventDefault(); zone.classList.remove('over'); if (e.dataTransfer.files[0]) load(which, e.dataTransfer.files[0]); };
+}
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => e.preventDefault());
+
+render();
+</script>
+</body>
+</html>
