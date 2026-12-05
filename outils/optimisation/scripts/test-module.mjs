@@ -8,6 +8,8 @@ import { inspect } from 'node:util';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const mod = process.argv[2];
+// `node --test` picks this file up (default pattern test-*.mjs): do nothing there.
+if (!mod && process.env.NODE_TEST_CONTEXT) process.exit(0);
 const file = mod && join(root, 'tests', `${mod}.test.mjs`);
 if (!file || !existsSync(file)) {
   const dispo = readdirSync(join(root, 'tests')).map((f) => f.replace('.test.mjs', '')).join(', ');
