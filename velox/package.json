@@ -1,0 +1,10 @@
+{
+  "name": "velox",
+  "version": "3.8.0",
+  "private": true,
+  "type": "module",
+  "description": "Velox SA — gestion commerciale (devis, factures, stock, livraison...)",
+  "scripts": {
+    "test": "node --test --test-reporter=spec"
+  }
+}
