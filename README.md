@@ -29,15 +29,6 @@ Same task in both sessions: *"Le calcul de remise du module devis est faux, corr
 | `sed` on 90 lines of code + 65 lines of tests | `Read` of 40 lines (offset 550) |
 | Raw `node --test` output, filtered by hand | `node scripts/test-module.mjs devis`: failures only, one summary line |
 
-**What the numbers say**
-
-- **Output is noise.** Less than 1 % of the tokens are the model writing. The other 99 % is the context being re-read on every call.
-- **Every call pays the fixed prefix again.** In both runs, the first call already carried about 43 k tokens (system prompt, tool definitions, MCP connectors, skills, memory) before Claude read a single file. Before: 6 × 43 k ≈ 258 k, so 89 % of everything re-read. Fewer calls is the biggest saving.
-- **The hook never fired.** Neither session tried to run the full suite, so the gain here comes from the rules and the quiet test script. The hook is insurance for the runs where the agent does try `npm test`, which can happen on another attempt of the same task.
-- **Next lever: the prefix.** 43 k of fixed overhead to fix one line is the biggest remaining cost. See [the playbook](#playbook) (`/context`, `/mcp`).
-
----
-
 ## How the kit works
 
 ```
