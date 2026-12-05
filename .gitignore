@@ -1,0 +1,9 @@
+# recorded transcripts: they contain local paths and the full session
+runs/*.jsonl
+
+# copies put in velox/ by "node outils/mode.mjs apres" (the originals live in outils/optimisation)
+velox/CLAUDE.md
+velox/scripts/
+velox/.claude/
+
+node_modules/
