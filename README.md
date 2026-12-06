@@ -1,7 +1,3 @@
-
-
-
-
 # Fewer tokens, same fix: a Claude Code before/after demo
 
 > **Rules + guardrails cut the tokens Claude Code re-reads for the same task.**
@@ -10,7 +6,9 @@
 Everything runs on Windows PowerShell with Node.js (20+). No dependencies, no bash, no jq.
 
 ## Demo and presentation
+
 https://github.com/user-attachments/assets/0daeecc6-ca91-44b3-8e8d-d597d0bb23f7
+
 - 📑 **[Read the presentation](media/velox-presentation.pdf)** (PDF, 1.7 MB)
 
 ---
@@ -37,11 +35,6 @@ Same task in both sessions: *"Le calcul de remise du module devis est faux, corr
 | `sed` on 90 lines of code + 65 lines of tests | `Read` of 40 lines (offset 550) |
 | Raw `node --test` output, filtered by hand | `node scripts/test-module.mjs devis`: failures only, one summary line |
 
-<<<<<<< HEAD
-=======
----
-
->>>>>>> 76b8ca0 (docs: add demo video and presentation to README)
 ## How the kit works
 
 ```
