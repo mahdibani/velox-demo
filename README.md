@@ -11,7 +11,6 @@ Everything runs on Windows PowerShell with Node.js (20+). No dependencies, no ba
 
 ## Demo and presentation
 https://github.com/user-attachments/assets/0daeecc6-ca91-44b3-8e8d-d597d0bb23f7
-- 🎬 **[Watch the demo video](media/velox-demo.mp4)** (MP4, 5.6 MB)
 - 📑 **[Read the presentation](media/velox-presentation.pdf)** (PDF, 1.7 MB)
 
 ---
