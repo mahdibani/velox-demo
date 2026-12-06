@@ -5,6 +5,11 @@
 
 Everything runs on Windows PowerShell with Node.js (20+). No dependencies, no bash, no jq.
 
+## Demo and presentation
+
+- 🎬 **[Watch the demo video](media/velox-demo.mp4)** (MP4, 5.6 MB)
+- 📑 **[Read the presentation](media/velox-presentation.pdf)** (PDF, 1.7 MB)
+
 ---
 
 ## Results
@@ -29,6 +34,11 @@ Same task in both sessions: *"Le calcul de remise du module devis est faux, corr
 | `sed` on 90 lines of code + 65 lines of tests | `Read` of 40 lines (offset 550) |
 | Raw `node --test` output, filtered by hand | `node scripts/test-module.mjs devis`: failures only, one summary line |
 
+<<<<<<< HEAD
+=======
+---
+
+>>>>>>> 76b8ca0 (docs: add demo video and presentation to README)
 ## How the kit works
 
 ```
